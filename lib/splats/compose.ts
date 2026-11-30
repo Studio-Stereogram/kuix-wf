@@ -2,7 +2,8 @@ import { kuixHeader } from "./generate";
 import { rng, type Rng } from "./random";
 import { forms as allForms, type Form, type PaletteName, type ShapeSpec, type SplatScene } from "./spec";
 
-// The default scene everywhere (the scene builder, /lab, and any other use):
+// The default scene everywhere (the homepage, the scene builder, and any
+// other use):
 // the KUIX header, rebuilt from the kuix.hu profile header.
 export const defaultScene: SplatScene = kuixHeader;
 

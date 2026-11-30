@@ -133,7 +133,7 @@ export function Feed({ backdrop }: { backdrop?: ReactNode } = {}) {
         </div>
 
         <header className="bar">
-          <a href="/" className="bar-mark" aria-label="KUIX, main site">
+          <a href="/" className="bar-mark" aria-label="KUIX, home">
             <Mark size={24} className="fold-mark" label="KUIX" />
             <span>KUIX</span>
           </a>
