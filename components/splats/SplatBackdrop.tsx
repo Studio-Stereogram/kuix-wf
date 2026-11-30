@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { MAX_SHAPES, type Splats as SplatData } from "@/lib/splats/build";
+import { halos, type Halo } from "@/lib/splats/halos";
 import { hexRgb } from "@/lib/splats/palettes";
 import type { SplatScene } from "@/lib/splats/spec";
 import { turns } from "@/lib/splats/turn";
@@ -27,10 +28,16 @@ const CAMERA = 10;
 //   and settling splat by splat; loose splats wander.
 // - scroll: splats lag behind the page by different amounts, so the shapes
 //   stretch and smear vertically while it moves, as if pulled.
-// - pointer: a wide, soft field around the pointer partly disperses the
-//   bodies. Each splat in it drifts its own distance, partly away from the
-//   pointer, partly off the surface and partly at random, so the shape loosens
-//   and scatters rather than parting cleanly.
+// - pointer, a wide, soft field around it, in one of the halos named in
+//   lib/splats/halos.ts (uMode):
+//   push (0): the field partly disperses the bodies. Each splat in it drifts
+//   its own distance, partly away from the pointer, partly off the surface
+//   and partly at random, so the shape loosens and scatters.
+//   loupe (1): the field is a scan. Nothing moves (bar a very slight
+//   magnification); under it the scene is drawn in higher definition: the
+//   body splats tighten, depth blur and haze clear, the grain turns more
+//   opaque and a little finer, and colour gains saturation and contrast.
+//   Outside the field the scene stays as it is.
 const vertex = /* glsl */ `
   attribute vec3 aColor;
   attribute vec3 aNormal;
@@ -43,7 +50,7 @@ const vertex = /* glsl */ `
   uniform vec4 uCentre[${MAX_SHAPES}];
   uniform mat3 uTurn[${MAX_SHAPES}];
   uniform float uScale, uGrain, uBody, uLoose, uBlur, uHaze, uFocus;
-  uniform float uTime, uMotion, uVel, uHover, uAspect;
+  uniform float uTime, uMotion, uVel, uHover, uAspect, uMode;
   uniform vec2 uPointer;
   uniform vec3 uPaper, uWind;
   varying vec3 vColor;
@@ -84,7 +91,11 @@ const vertex = /* glsl */ `
     float share = smoothstep(0.15, 1.0, fract(aSeed * 13.7)) * (loose ? 1.5 : 1.0);
     vec3 rnd = normalize(vec3(fract(aSeed * 91.3), fract(aSeed * 47.1), fract(aSeed * 23.9)) - 0.5 + 1e-3);
     vec3 away = vec3(d / max(r, 1e-3), 0.0);
-    world += (away * 0.55 + n * 0.45 + rnd * 0.7) * f * share * 0.32 * c.w;
+    // Push.
+    world += (away * 0.55 + n * 0.45 + rnd * 0.7) * f * share * 0.32 * c.w * (1.0 - uMode);
+    // Loupe: the scan, with a very slight magnification inside it.
+    float e = uMode * uHover * exp(-2.2 * (r * r) / 0.36);
+    world.xy += away.xy * min(r, 0.6) * e * 0.05 * c.w;
 
     vec4 mv = modelViewMatrix * vec4(world, 1.0);
     float dist = -mv.z;
@@ -93,12 +104,14 @@ const vertex = /* glsl */ `
     float base = body ? uBody : (loose ? uLoose : uGrain);
     // Grain never drops below 1.5 device pixels: smaller dots shimmer as the
     // shapes turn.
-    float px = base * aSize * uScale / dist;
+    // Under the scan, body splats tighten and grain gets a little finer.
+    float px = base * aSize * uScale / dist * (1.0 - (body ? 0.35 : 0.2) * e);
     if (!body) px = max(px, 1.5);
-    float blurPx = abs(dist - uFocus) * uBlur * 0.06 * uScale / dist;
+    float blurPx = abs(dist - uFocus) * uBlur * 0.06 * uScale / dist * (1.0 - 0.8 * e);
     float size = px + blurPx;
     float spread = px / size;
     vAlpha = (body ? 0.34 : 0.95) * max(spread * spread, 0.05);
+    vAlpha = min(1.0, vAlpha * (1.0 + (body ? 0.25 : 0.6) * e));
 
     // Shape on screen. Body splats lie flat on the surface: squashed across
     // its direction, and a little drawn out along it. Grain and loose splats
@@ -125,13 +138,18 @@ const vertex = /* glsl */ `
     }
     // Keep the area: the sprite grows along the stretch as it thins across.
     gl_PointSize = max(1.0, size * sqrt(stretch));
-    vAlpha *= 1.0 - f * share * 0.35;
+    vAlpha *= 1.0 - f * share * 0.35 * (1.0 - uMode);
 
     // Profile: body splats are Gaussian, the rest soft-edged dots.
     vProfile = body ? 0.0 : 1.0;
 
-    float haze = clamp((dist - uFocus) * uHaze, 0.0, 0.75);
-    vColor = mix(mix(aColor, uPaper, haze), vec3(1.0), f * share * 0.16);
+    float haze = clamp((dist - uFocus) * uHaze, 0.0, 0.75) * (1.0 - 0.8 * e);
+    vec3 col = mix(mix(aColor, uPaper, haze), vec3(1.0), f * share * 0.16 * (1.0 - uMode));
+    // Under the scan: more saturation and contrast.
+    float lum = dot(col, vec3(0.3, 0.59, 0.11));
+    col = mix(vec3(lum), col, 1.0 + 0.45 * e);
+    col = (col - 0.5) * (1.0 + 0.25 * e) + 0.5;
+    vColor = clamp(col, 0.0, 1.0);
     vSeed = aSeed;
   }
 `;
@@ -180,7 +198,8 @@ const SLOW_FRAME_MS = 20;
 
 type Built = { id: number; splats: SplatData; centres: Float32Array; order: Uint32Array };
 
-function Splats({ scene, live }: { scene: SplatScene; live: boolean }) {
+
+function Splats({ scene, live, halo }: { scene: SplatScene; live: boolean; halo: Halo }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const setDpr = useThree((s) => s.setDpr);
@@ -260,29 +279,45 @@ function Splats({ scene, live }: { scene: SplatScene; live: boolean }) {
   }, [built]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
 
-  const uniforms = useMemo(() => {
-    const st = scene.style;
-    return {
+  // One set of uniforms for the life of the material: three.js keeps using
+  // the object it compiled the shader with, so a new object per scene would
+  // leave the old scene's values on screen. New scenes update the values.
+  const uniforms = useMemo(
+    () => ({
       uCentre: { value: Array.from({ length: MAX_SHAPES }, () => new THREE.Vector4()) },
       uTurn: { value: Array.from({ length: MAX_SHAPES }, () => new THREE.Matrix3()) },
       uScale: { value: 1 },
-      uGrain: { value: st.grain },
-      uBody: { value: st.body },
-      uLoose: { value: st.loose },
-      uDither: { value: st.dither },
-      uBlur: { value: st.blur },
-      uHaze: { value: st.haze },
+      uGrain: { value: 0 },
+      uBody: { value: 0 },
+      uLoose: { value: 0 },
+      uDither: { value: 0 },
+      uBlur: { value: 0 },
+      uHaze: { value: 0 },
       uFocus: { value: CAMERA },
-      uWind: { value: new THREE.Vector3(...scene.wind).normalize() },
-      uPaper: { value: new THREE.Vector3(...hexRgb(scene.paper)) },
+      uWind: { value: new THREE.Vector3(1, 0, 0) },
+      uPaper: { value: new THREE.Vector3(1, 1, 1) },
       uTime: { value: 0 },
       uMotion: { value: 0 },
       uVel: { value: 0 },
       uHover: { value: 0 },
       uAspect: { value: 1 },
       uPointer: { value: new THREE.Vector2(0, 0) },
-    };
-  }, [scene]);
+      uMode: { value: 0 },
+    }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const st = scene.style;
+    uniforms.uGrain.value = st.grain;
+    uniforms.uBody.value = st.body;
+    uniforms.uLoose.value = st.loose;
+    uniforms.uDither.value = st.dither;
+    uniforms.uBlur.value = st.blur;
+    uniforms.uHaze.value = st.haze;
+    uniforms.uWind.value.set(...scene.wind).normalize();
+    uniforms.uPaper.value.set(...hexRgb(scene.paper));
+    invalidate();
+  }, [scene, uniforms, invalidate]);
 
   // New orders (and, after a placement, new centres) are copied in place.
   useLayoutEffect(() => {
@@ -368,6 +403,7 @@ function Splats({ scene, live }: { scene: SplatScene; live: boolean }) {
     uniforms.uMotion.value = 1;
     uniforms.uPointer.value.set(k.x, k.y);
     uniforms.uHover.value = k.hover;
+    uniforms.uMode.value = halos[halo].mode;
     uniforms.uVel.value = k.vel;
     turns(sizes, t, turnArray.current);
     uniforms.uTurn.value.forEach((m, i) => m.fromArray(turnArray.current, i * 9));
@@ -398,7 +434,18 @@ function Splats({ scene, live }: { scene: SplatScene; live: boolean }) {
 
 // Runs continuously only while it is on screen and the reader has not asked
 // for less motion; otherwise it draws a still frame when something changes.
-export function SplatBackdrop({ scene }: { scene: SplatScene }) {
+export type { Halo };
+
+export function SplatBackdrop({
+  scene,
+  halo = "push",
+  preserve = false,
+}: {
+  scene: SplatScene;
+  halo?: Halo;
+  /** Keep the last frame readable, for snapshots (costs a little speed). */
+  preserve?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const [still, setStill] = useState(false);
@@ -424,10 +471,10 @@ export function SplatBackdrop({ scene }: { scene: SplatScene }) {
         frameloop={live ? "always" : "demand"}
         dpr={[1, 1.5]}
         camera={{ fov: FOV, position: [0, 0, CAMERA], near: 0.1, far: 60 }}
-        gl={{ antialias: false, powerPreference: "high-performance" }}
+        gl={{ antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: preserve }}
       >
         <color attach="background" args={[scene.paper]} />
-        <Splats scene={scene} live={live} />
+        <Splats scene={scene} live={live} halo={halo} />
       </Canvas>
     </div>
   );
