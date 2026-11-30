@@ -1,14 +1,27 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CopyIcon, DicesIcon, DownloadIcon, ImageDownIcon, PlusIcon, RotateCcwIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { SplatBackdrop } from "@/components/splats/SplatBackdrop";
-import { generate, kuixHeader } from "@/lib/splats/generate";
+import { MAX_SHAPES } from "@/lib/splats/build";
+import { compose, defaultScene } from "@/lib/splats/compose";
 import { halos, type Halo } from "@/lib/splats/halos";
+import { INTENSITY, withIntensity } from "@/lib/splats/intensity";
 import { palettes } from "@/lib/splats/palettes";
 import { forms, type Form, type PaletteName, type ShapeSpec, type SplatScene } from "@/lib/splats/spec";
-import { MAX_SHAPES } from "@/lib/splats/build";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Separator } from "./ui/separator";
+import { Slider } from "./ui/slider";
+import { Switch } from "./ui/switch";
+import { Textarea } from "./ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 
-// The scene builder. A scene is plain data (lib/splats/spec.ts); this edits
-// it with live preview and hands it back as JSON for the site to use.
+// The scene builder. A scene is plain data (lib/splats/spec.ts); this edits it
+// with a live preview and hands it back as JSON for the site to use. It always
+// starts from the default scene (the KUIX header).
 
 const paletteNames = Object.keys(palettes) as PaletteName[];
 const formNames: Record<Form, string> = {
@@ -20,6 +33,7 @@ const formNames: Record<Form, string> = {
   capsule: "Capsule",
   octahedron: "Octahedron",
 };
+const paletteNamesShown: Record<PaletteName, string> = { orange: "Orange", green: "Green", blue: "Blue", ruby: "Ruby" };
 const frames = {
   fill: { name: "Fill", aspect: null as number | null },
   desktop: { name: "Desktop", aspect: 16 / 10 },
@@ -29,36 +43,52 @@ type FrameName = keyof typeof frames;
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const round = (v: number, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
-
-function Slider({ label, value, min, max, step = 0.01, onChange }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }) {
-  return (
-    <label className="field slider">
-      <span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-      <output>{step >= 1 ? Math.round(value) : value.toFixed(2)}</output>
-    </label>
-  );
-}
-
-function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
-  return (
-    <details className="section" open={open}>
-      <summary>{title}</summary>
-      <div className="section-body">{children}</div>
-    </details>
-  );
-}
-
 const swatch = (p: PaletteName) => ({ background: `linear-gradient(135deg, ${palettes[p].join(", ")})` });
+const layerOf = (z: number) => (z > -0.6 ? "Front" : z > -2.2 ? "Middle" : "Back");
+
+function Field({
+  label,
+  value,
+  min,
+  max,
+  step = 0.01,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center justify-between">
+        <Label className="text-muted-foreground text-xs font-normal">{label}</Label>
+        <span className="text-muted-foreground text-xs tabular-nums">{step >= 1 ? Math.round(value) : value.toFixed(step < 0.01 ? 3 : 2)}</span>
+      </div>
+      <Slider value={[value]} min={min} max={max} step={step} onValueChange={([v]) => onChange(v)} />
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-3">
+      <div className="text-xs font-medium tracking-wide uppercase">{title}</div>
+      {children}
+    </div>
+  );
+}
 
 // Fills in anything an imported scene leaves out, and drops what it cannot use.
 function sanitise(input: unknown): SplatScene {
   const s = (typeof input === "object" && input ? input : {}) as Partial<SplatScene>;
   const shapes = Array.isArray(s.shapes) ? s.shapes : [];
   return {
-    ...clone(kuixHeader),
+    ...clone(defaultScene),
     ...s,
-    style: { ...kuixHeader.style, ...(s.style ?? {}) },
+    style: { ...defaultScene.style, ...(s.style ?? {}) },
     shapes: shapes
       .filter((sh) => sh && forms.includes(sh.form) && paletteNames.includes(sh.palette))
       .slice(0, MAX_SHAPES)
@@ -67,14 +97,15 @@ function sanitise(input: unknown): SplatScene {
 }
 
 export function Builder() {
-  const [scene, setScene] = useState<SplatScene>(() => clone(kuixHeader));
-  // The preview rebuilds a moment after the last edit, not on every step of
-  // a slider.
+  const [scene, setScene] = useState<SplatScene>(() => clone(defaultScene));
+  const [intensity, setIntensity] = useState(INTENSITY.neutral);
+  // The preview rebuilds a moment after the last edit, not on every step of a
+  // slider.
   const [shown, setShown] = useState<SplatScene>(scene);
   useEffect(() => {
-    const id = setTimeout(() => setShown(scene), 250);
+    const id = setTimeout(() => setShown(withIntensity(scene, intensity)), 250);
     return () => clearTimeout(id);
-  }, [scene]);
+  }, [scene, intensity]);
 
   const [halo, setHalo] = useState<Halo>("loupe");
   const [draft, setDraft] = useState(true);
@@ -82,7 +113,7 @@ export function Builder() {
   const [safe, setSafe] = useState(true);
   const [seed, setSeed] = useState(42);
   const [allForms, setAllForms] = useState(true);
-  const [picked, setPicked] = useState(0);
+  const [openShape, setOpenShape] = useState("");
   const [note, setNote] = useState("");
   const [importText, setImportText] = useState("");
   const stage = useRef<HTMLDivElement>(null);
@@ -103,15 +134,17 @@ export function Builder() {
 
   const load = (next: SplatScene) => {
     setScene(next);
-    setPicked(0);
+    setIntensity(INTENSITY.neutral);
+    setOpenShape("");
   };
-  const rollSeed = (value: number) => {
+  const generate = (value: number) => {
     setSeed(value);
-    load(generate(value, allForms ? forms : ["cube", "donut"]));
+    load(compose(value, allForms ? forms : ["cube", "donut"]));
   };
 
-  const json = () => JSON.stringify(scene, (_, v) => (typeof v === "number" ? round(v) : v), 2);
-  const fileName = () => `${scene.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scene"}`;
+  // What gets exported is what you see: intensity is baked in.
+  const json = () => JSON.stringify(withIntensity(scene, intensity), (_, v) => (typeof v === "number" ? round(v) : v), 2);
+  const fileName = () => scene.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scene";
   const download = (blob: Blob, name: string) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -134,7 +167,7 @@ export function Builder() {
       setImportText("");
       say("Scene imported.");
     } catch {
-      say("That isn’t a scene file (JSON could not be read).");
+      say("That isn’t a scene file (the JSON could not be read).");
     }
   };
   const snapshot = () => {
@@ -144,188 +177,268 @@ export function Builder() {
   };
 
   const ratio = frames[frame].aspect;
-  const shape = scene.shapes[picked];
 
   return (
-    <div className="builder">
-      <main className="preview">
-        <div className="stage-wrap">
-          <div ref={stage} className="stage" style={ratio ? { aspectRatio: String(ratio) } : { width: "100%", height: "100%" }}>
+    <div className="grid h-screen grid-cols-[minmax(0,1fr)_380px] max-[860px]:h-auto max-[860px]:grid-cols-1 max-[860px]:grid-rows-[60vh_auto]">
+      <main className="grid min-w-0 grid-rows-[minmax(0,1fr)_auto]">
+        <div className="grid min-h-0 place-items-center overflow-hidden p-4">
+          <div
+            ref={stage}
+            className="bg-background ring-border relative h-full max-w-full overflow-hidden ring-1"
+            style={ratio ? { aspectRatio: String(ratio) } : { width: "100%" }}
+          >
             <SplatBackdrop scene={preview} halo={halo} preserve />
-            {safe && <div className="safe" aria-hidden />}
+            {safe && <div aria-hidden className="border-foreground/30 pointer-events-none absolute inset-y-0 right-[21%] left-[21%] border-x border-dashed" />}
           </div>
         </div>
-        <div className="bar">
-          <span className="seg" role="group" aria-label="Frame">
+        <div className="flex flex-wrap items-center gap-4 border-t px-4 py-2.5">
+          <ToggleGroup type="single" size="sm" value={frame} onValueChange={(v) => v && setFrame(v as FrameName)}>
             {(Object.keys(frames) as FrameName[]).map((f) => (
-              <button key={f} type="button" aria-pressed={frame === f} onClick={() => setFrame(f)}>
+              <ToggleGroupItem key={f} value={f}>
                 {frames[f].name}
-              </button>
+              </ToggleGroupItem>
             ))}
+          </ToggleGroup>
+          <Label className="text-muted-foreground font-normal">
+            <Switch checked={safe} onCheckedChange={setSafe} /> Text area
+          </Label>
+          <Label className="text-muted-foreground font-normal">
+            <Switch checked={!draft} onCheckedChange={(v) => setDraft(!v)} /> Full quality
+          </Label>
+          <span className="text-muted-foreground text-sm" aria-live="polite">
+            {note}
           </span>
-          <label className="check">
-            <input type="checkbox" checked={safe} onChange={(e) => setSafe(e.target.checked)} /> Text area
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={!draft} onChange={(e) => setDraft(!e.target.checked)} /> Full quality
-          </label>
-          <span className="note" aria-live="polite">{note}</span>
         </div>
       </main>
 
-      <aside className="panel">
-        <header className="panel-head">
-          <b>Scene builder</b>
-          <input className="name" value={scene.name} onChange={(e) => edit((s) => (s.name = e.target.value))} aria-label="Scene name" />
+      <aside className="bg-card overflow-y-auto border-l max-[860px]:border-t max-[860px]:border-l-0">
+        <header className="bg-card sticky top-0 z-10 flex items-center gap-2 border-b px-4 py-3">
+          <span className="text-sm font-semibold whitespace-nowrap">Scene builder</span>
+          <Input className="h-8" value={scene.name} onChange={(e) => edit((s) => (s.name = e.target.value))} aria-label="Scene name" />
+          <Button variant="outline" size="icon-sm" title="Back to the KUIX header (the default)" aria-label="Back to the KUIX header" onClick={() => load(clone(defaultScene))}>
+            <RotateCcwIcon />
+          </Button>
         </header>
 
-        <Section title="Start from">
-          <div className="row">
-            <button type="button" className="btn" onClick={() => load(clone(kuixHeader))}>
-              KUIX header
-            </button>
-            <button type="button" className="btn" onClick={() => rollSeed(1 + Math.floor(Math.random() * 99999))}>
-              Random
-            </button>
-          </div>
-          <div className="row">
-            <label className="field inline">
-              <span>Seed</span>
-              <input type="number" value={seed} min={1} onChange={(e) => setSeed(Number(e.target.value))} />
-            </label>
-            <button type="button" className="btn" onClick={() => rollSeed(seed)}>
-              Generate
-            </button>
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={allForms} onChange={(e) => setAllForms(e.target.checked)} /> All primitives (off: cubes and donuts only)
-          </label>
-        </Section>
-
-        <Section title="Halo">
-          <div className="seg" role="group" aria-label="Halo">
-            {(Object.keys(halos) as Halo[]).map((h) => (
-              <button key={h} type="button" aria-pressed={halo === h} onClick={() => setHalo(h)}>
-                {halos[h].name}
-              </button>
-            ))}
-          </div>
-          <p className="hint">{halos[halo].description}</p>
-        </Section>
-
-        <Section title={`Shapes (${scene.shapes.length}/${MAX_SHAPES})`}>
-          <div className="chips">
-            {scene.shapes.map((sh, i) => (
-              <button key={i} type="button" className="chip" aria-pressed={picked === i} onClick={() => setPicked(i)}>
-                <i style={swatch(sh.palette)} /> {formNames[sh.form]}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="chip add"
-              disabled={scene.shapes.length >= MAX_SHAPES}
-              onClick={() => {
-                edit((s) => s.shapes.push({ form: "torus", palette: "blue", at: [0.85, -0.2, 0], size: 0.5, rotate: [60, 0, 20], scatter: 0.5 }));
-                setPicked(scene.shapes.length);
-              }}
-            >
-              + Add
-            </button>
-          </div>
-          {shape && (
-            <div className="shape">
-              <div className="row">
-                <label className="field inline grow">
-                  <span>Form</span>
-                  <select value={shape.form} onChange={(e) => editShape(picked, (sh) => (sh.form = e.target.value as Form))}>
-                    {forms.map((f) => (
-                      <option key={f} value={f}>
-                        {formNames[f]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={scene.shapes.length >= MAX_SHAPES}
-                  onClick={() => {
-                    edit((s) => s.shapes.splice(picked + 1, 0, { ...clone(shape), at: [shape.at[0] - 0.15, shape.at[1] - 0.15, shape.at[2]] }));
-                    setPicked(picked + 1);
-                  }}
-                >
-                  Duplicate
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    edit((s) => s.shapes.splice(picked, 1));
-                    setPicked(Math.max(0, picked - 1));
-                  }}
-                >
-                  Remove
-                </button>
+        <Accordion type="multiple" defaultValue={["random"]} className="px-4">
+          <AccordionItem value="random">
+            <AccordionTrigger>Random seed</AccordionTrigger>
+            <AccordionContent className="grid gap-3">
+              <div className="flex gap-2">
+                <Input type="number" min={1} value={seed} onChange={(e) => setSeed(Number(e.target.value))} aria-label="Seed" className="h-9 w-28" />
+                <Button variant="outline" onClick={() => generate(1 + Math.floor(Math.random() * 99999))}>
+                  <DicesIcon /> Randomize
+                </Button>
+                <Button onClick={() => generate(seed)}>Generate</Button>
               </div>
-              <div className="swatches" role="radiogroup" aria-label="Colour">
-                {paletteNames.map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={shape.palette === p} title={p} style={swatch(p)} onClick={() => editShape(picked, (sh) => (sh.palette = p))} />
+              <Label className="text-muted-foreground font-normal">
+                <Switch checked={allForms} onCheckedChange={setAllForms} /> All primitives (off: cubes and donuts only)
+              </Label>
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                Each seed gets a foreground, middle ground and background, room between shapes, warm and cool together, and only far-back shapes in the text
+                column.
+              </p>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="look">
+            <AccordionTrigger>Look</AccordionTrigger>
+            <AccordionContent className="grid gap-5">
+              <div className="bg-background grid gap-2 rounded-lg border p-3">
+                <Field label="Effect intensity" value={intensity} min={INTENSITY.min} max={INTENSITY.max} onChange={setIntensity} />
+                <p className="text-muted-foreground text-xs">Drift, scatter, dither, organic, depth blur and haze together. 1 keeps the values below.</p>
+              </div>
+              <Group title="Texture">
+                <Field label="Grain size" value={scene.style.grain} min={0.004} max={0.03} step={0.001} onChange={(v) => edit((s) => (s.style.grain = v))} />
+                <Field label="Dither" value={scene.style.dither} min={0} max={1} onChange={(v) => edit((s) => (s.style.dither = v))} />
+                <Field label="Organic" value={scene.style.organic} min={0} max={1} onChange={(v) => edit((s) => (s.style.organic = v))} />
+              </Group>
+              <Separator />
+              <Group title="Body">
+                <Field label="Body size" value={scene.style.body} min={0.1} max={0.5} onChange={(v) => edit((s) => (s.style.body = v))} />
+                <Field label="Body share" value={scene.style.bodyShare} min={0.02} max={0.25} onChange={(v) => edit((s) => (s.style.bodyShare = v))} />
+              </Group>
+              <Separator />
+              <Group title="Depth">
+                <Field label="Depth blur" value={scene.style.blur} min={0} max={1.2} onChange={(v) => edit((s) => (s.style.blur = v))} />
+                <Field label="Haze" value={scene.style.haze} min={0} max={0.3} onChange={(v) => edit((s) => (s.style.haze = v))} />
+              </Group>
+              <Separator />
+              <Group title="Motion">
+                <Field label="Drift" value={scene.drift} min={0} max={0.3} onChange={(v) => edit((s) => (s.drift = v))} />
+                <Field label="Wind across" value={scene.wind[0]} min={-1} max={1} onChange={(v) => edit((s) => (s.wind[0] = v))} />
+                <Field label="Wind up" value={scene.wind[1]} min={-1} max={1} onChange={(v) => edit((s) => (s.wind[1] = v))} />
+              </Group>
+              <Separator />
+              <Group title="Colour">
+                <div className="flex items-center justify-between">
+                  <Label className="text-muted-foreground text-xs font-normal">Paper</Label>
+                  <input
+                    type="color"
+                    value={scene.paper}
+                    onChange={(e) => edit((s) => (s.paper = e.target.value))}
+                    className="h-7 w-11 cursor-pointer rounded border bg-transparent p-0"
+                    aria-label="Paper colour"
+                  />
+                </div>
+                <Field label="Accent splats" value={scene.accent} min={0} max={0.06} step={0.001} onChange={(v) => edit((s) => (s.accent = v))} />
+              </Group>
+              <Separator />
+              <Group title="Density">
+                <Field label="Splats (thousands)" value={scene.count / 1000} min={40} max={260} step={5} onChange={(v) => edit((s) => (s.count = v * 1000))} />
+              </Group>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="shapes">
+            <AccordionTrigger>
+              Shapes <span className="text-muted-foreground ml-auto font-normal">{scene.shapes.length}/{MAX_SHAPES}</span>
+            </AccordionTrigger>
+            <AccordionContent className="grid gap-2">
+              <Accordion type="single" collapsible value={openShape} onValueChange={setOpenShape} className="grid gap-2">
+                {scene.shapes.map((sh, i) => (
+                  <AccordionItem key={i} value={String(i)} className="bg-background rounded-lg border last:border-b">
+                    <div className="flex items-center gap-1 pr-1">
+                      <AccordionTrigger className="gap-3 px-3 py-2.5 hover:no-underline">
+                        <span className="flex min-w-0 items-center gap-3">
+                          <i className="size-5 shrink-0 rounded-full" style={swatch(sh.palette)} />
+                          <span className="truncate font-medium">{formNames[sh.form]}</span>
+                          <span className="text-muted-foreground truncate font-normal">
+                            {paletteNamesShown[sh.palette]} · {layerOf(sh.at[2])}
+                          </span>
+                        </span>
+                      </AccordionTrigger>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Duplicate ${formNames[sh.form]}`}
+                        title="Duplicate"
+                        disabled={scene.shapes.length >= MAX_SHAPES}
+                        onClick={() => {
+                          edit((s) => s.shapes.splice(i + 1, 0, { ...clone(sh), at: [sh.at[0] - 0.15, sh.at[1] - 0.15, sh.at[2]] }));
+                          setOpenShape(String(i + 1));
+                        }}
+                      >
+                        <CopyIcon />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${formNames[sh.form]}`}
+                        title="Remove"
+                        onClick={() => {
+                          edit((s) => s.shapes.splice(i, 1));
+                          setOpenShape("");
+                        }}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                    <AccordionContent className="grid gap-4 px-3">
+                      <div className="flex items-center gap-3">
+                        <Select value={sh.form} onValueChange={(v) => editShape(i, (x) => (x.form = v as Form))}>
+                          <SelectTrigger size="sm" className="w-36" aria-label="Form">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {forms.map((f) => (
+                              <SelectItem key={f} value={f}>
+                                {formNames[f]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <div className="flex gap-1.5" role="radiogroup" aria-label="Colour">
+                          {paletteNames.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              role="radio"
+                              aria-checked={sh.palette === p}
+                              aria-label={paletteNamesShown[p]}
+                              title={paletteNamesShown[p]}
+                              onClick={() => editShape(i, (x) => (x.palette = p))}
+                              className="ring-offset-background aria-checked:ring-primary size-7 rounded-full ring-1 ring-black/10 ring-offset-2 aria-checked:ring-2"
+                              style={swatch(p)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <Field label="Across" value={sh.at[0]} min={-1.3} max={1.3} onChange={(v) => editShape(i, (x) => (x.at[0] = v))} />
+                      <Field label="Up" value={sh.at[1]} min={-1.3} max={1.3} onChange={(v) => editShape(i, (x) => (x.at[1] = v))} />
+                      <Field label="Depth" value={sh.at[2]} min={-4} max={1} onChange={(v) => editShape(i, (x) => (x.at[2] = v))} />
+                      <Field label="Size" value={sh.size} min={0.1} max={1.6} onChange={(v) => editShape(i, (x) => (x.size = v))} />
+                      <Field label="Tilt X" value={sh.rotate[0]} min={-180} max={180} step={1} onChange={(v) => editShape(i, (x) => (x.rotate[0] = v))} />
+                      <Field label="Turn Y" value={sh.rotate[1]} min={-180} max={180} step={1} onChange={(v) => editShape(i, (x) => (x.rotate[1] = v))} />
+                      <Field label="Roll Z" value={sh.rotate[2]} min={-180} max={180} step={1} onChange={(v) => editShape(i, (x) => (x.rotate[2] = v))} />
+                      <Field label="Scatter" value={sh.scatter ?? 0.5} min={0} max={1} onChange={(v) => editShape(i, (x) => (x.scatter = v))} />
+                    </AccordionContent>
+                  </AccordionItem>
                 ))}
+              </Accordion>
+              <Button
+                variant="outline"
+                className="justify-start"
+                disabled={scene.shapes.length >= MAX_SHAPES}
+                onClick={() => {
+                  edit((s) => s.shapes.push({ form: "torus", palette: "blue", at: [0.85, -0.2, -1.2], size: 0.5, rotate: [60, 0, 20], scatter: 0.5 }));
+                  setOpenShape(String(scene.shapes.length));
+                }}
+              >
+                <PlusIcon /> Add shape
+              </Button>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="halo">
+            <AccordionTrigger>Halo</AccordionTrigger>
+            <AccordionContent className="grid gap-3">
+              <ToggleGroup type="single" value={halo} onValueChange={(v) => v && setHalo(v as Halo)}>
+                {(Object.keys(halos) as Halo[]).map((h) => (
+                  <ToggleGroupItem key={h} value={h}>
+                    {halos[h].name}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <p className="text-muted-foreground text-xs leading-relaxed">{halos[halo].description}</p>
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value="export">
+            <AccordionTrigger>Export</AccordionTrigger>
+            <AccordionContent className="grid gap-3">
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={copyJson}>
+                  <CopyIcon /> Copy JSON
+                </Button>
+                <Button variant="outline" onClick={() => download(new Blob([json()], { type: "application/json" }), `${fileName()}.json`)}>
+                  <DownloadIcon /> .json
+                </Button>
+                <Button variant="outline" onClick={snapshot}>
+                  <ImageDownIcon /> .png
+                </Button>
               </div>
-              <Slider label="Across" value={shape.at[0]} min={-1.3} max={1.3} onChange={(v) => editShape(picked, (sh) => (sh.at[0] = v))} />
-              <Slider label="Up" value={shape.at[1]} min={-1.3} max={1.3} onChange={(v) => editShape(picked, (sh) => (sh.at[1] = v))} />
-              <Slider label="Depth" value={shape.at[2]} min={-4} max={1} onChange={(v) => editShape(picked, (sh) => (sh.at[2] = v))} />
-              <Slider label="Size" value={shape.size} min={0.1} max={1.6} onChange={(v) => editShape(picked, (sh) => (sh.size = v))} />
-              <Slider label="Tilt X" value={shape.rotate[0]} min={-180} max={180} step={1} onChange={(v) => editShape(picked, (sh) => (sh.rotate[0] = v))} />
-              <Slider label="Turn Y" value={shape.rotate[1]} min={-180} max={180} step={1} onChange={(v) => editShape(picked, (sh) => (sh.rotate[1] = v))} />
-              <Slider label="Roll Z" value={shape.rotate[2]} min={-180} max={180} step={1} onChange={(v) => editShape(picked, (sh) => (sh.rotate[2] = v))} />
-              <Slider label="Scatter" value={shape.scatter ?? 0.5} min={0} max={1} onChange={(v) => editShape(picked, (sh) => (sh.scatter = v))} />
-            </div>
-          )}
-        </Section>
-
-        <Section title="Look" open={false}>
-          <label className="field inline">
-            <span>Paper</span>
-            <input type="color" value={scene.paper} onChange={(e) => edit((s) => (s.paper = e.target.value))} />
-          </label>
-          <Slider label="Splats (k)" value={scene.count / 1000} min={40} max={260} step={5} onChange={(v) => edit((s) => (s.count = v * 1000))} />
-          <Slider label="Drift" value={scene.drift} min={0} max={0.3} onChange={(v) => edit((s) => (s.drift = v))} />
-          <Slider label="Wind X" value={scene.wind[0]} min={-1} max={1} onChange={(v) => edit((s) => (s.wind[0] = v))} />
-          <Slider label="Wind Y" value={scene.wind[1]} min={-1} max={1} onChange={(v) => edit((s) => (s.wind[1] = v))} />
-          <Slider label="Accent" value={scene.accent} min={0} max={0.06} step={0.001} onChange={(v) => edit((s) => (s.accent = v))} />
-          <Slider label="Grain size" value={scene.style.grain} min={0.004} max={0.03} step={0.001} onChange={(v) => edit((s) => (s.style.grain = v))} />
-          <Slider label="Body size" value={scene.style.body} min={0.1} max={0.5} onChange={(v) => edit((s) => (s.style.body = v))} />
-          <Slider label="Body share" value={scene.style.bodyShare} min={0.02} max={0.25} onChange={(v) => edit((s) => (s.style.bodyShare = v))} />
-          <Slider label="Dither" value={scene.style.dither} min={0} max={1} onChange={(v) => edit((s) => (s.style.dither = v))} />
-          <Slider label="Depth blur" value={scene.style.blur} min={0} max={1.2} onChange={(v) => edit((s) => (s.style.blur = v))} />
-          <Slider label="Haze" value={scene.style.haze} min={0} max={0.3} onChange={(v) => edit((s) => (s.style.haze = v))} />
-          <Slider label="Organic" value={scene.style.organic} min={0} max={1} onChange={(v) => edit((s) => (s.style.organic = v))} />
-        </Section>
-
-        <Section title="Export">
-          <div className="row">
-            <button type="button" className="btn primary" onClick={copyJson}>
-              Copy JSON
-            </button>
-            <button type="button" className="btn" onClick={() => download(new Blob([json()], { type: "application/json" }), `${fileName()}.json`)}>
-              .json
-            </button>
-            <button type="button" className="btn" onClick={snapshot}>
-              .png
-            </button>
-          </div>
-          <textarea className="import" placeholder="Paste a scene’s JSON here to load it" value={importText} onChange={(e) => setImportText(e.target.value)} rows={3} />
-          <div className="row">
-            <button type="button" className="btn" disabled={!importText.trim()} onClick={() => importJson(importText)}>
-              Load pasted scene
-            </button>
-            <label className="btn file">
-              Open file…
-              <input type="file" accept="application/json,.json" onChange={(e) => e.target.files?.[0]?.text().then(importJson)} />
-            </label>
-          </div>
-        </Section>
+              <Textarea
+                className="font-mono text-xs"
+                placeholder="Paste a scene’s JSON here to load it"
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                rows={3}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={!importText.trim()} onClick={() => importJson(importText)}>
+                  Load pasted scene
+                </Button>
+                <Button variant="outline" asChild>
+                  <label className="cursor-pointer">
+                    <UploadIcon /> Open file…
+                    <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => e.target.files?.[0]?.text().then(importJson)} />
+                  </label>
+                </Button>
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       </aside>
     </div>
   );

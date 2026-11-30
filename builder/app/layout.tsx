@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "./builder.css";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "KUIX — scene builder",

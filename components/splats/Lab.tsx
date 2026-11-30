@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Feed } from "@/components/feed/Feed";
-import { generate, kuixHeader } from "@/lib/splats/generate";
+import { compose, defaultScene } from "@/lib/splats/compose";
 import type { SplatScene } from "@/lib/splats/spec";
 import { halos, type Halo } from "@/lib/splats/halos";
 import { SplatBackdrop } from "./SplatBackdrop";
@@ -10,13 +10,13 @@ import { SplatBackdrop } from "./SplatBackdrop";
 // between the KUIX header scene and generated ones (?seed=42 opens a seed),
 // and between the two pointer halos (?halo=push for the dispersing one).
 export function Lab() {
-  const [scene, setScene] = useState<SplatScene>(kuixHeader);
+  const [scene, setScene] = useState<SplatScene>(defaultScene);
   const [halo, setHalo] = useState<Halo>("loupe");
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const s = Number(q.get("seed"));
-    if (s) setScene(generate(s));
+    if (s) setScene(compose(s));
     if (q.get("halo") === "push") setHalo("push");
   }, []);
 
@@ -39,7 +39,7 @@ export function Lab() {
 
   const reroll = () => {
     const seed = 1 + Math.floor(Math.random() * 99999);
-    show(generate(seed), seed);
+    show(compose(seed), seed);
   };
 
   return (
@@ -50,7 +50,7 @@ export function Lab() {
         <button type="button" className="btn btn-line" onClick={toggleHalo}>
           Halo: {halos[halo].name}
         </button>
-        <button type="button" className="btn btn-line" onClick={() => show(kuixHeader)}>
+        <button type="button" className="btn btn-line" onClick={() => show(defaultScene)}>
           KUIX header
         </button>
         <button type="button" className="btn" onClick={reroll}>
