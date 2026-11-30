@@ -1,6 +1,6 @@
 # KUIX scene builder
 
-A small tool for composing splat backdrops: pick primitives, place and colour them, tune the look, choose a halo, and export the scene as JSON for the site (or a PNG).
+The backdrop's lab: a small tool for composing splat backdrops (with the homepage's opening copy laid over the preview, to judge legibility): pick primitives, place and colour them, tune the look, choose a halo, and export the scene as JSON for the site (or a PNG).
 
 It lives in the same repository as the site and uses the site's own splat engine (`lib/splats`, `components/splats`) and `node_modules`, so a scene looks the same here as on the page.
 

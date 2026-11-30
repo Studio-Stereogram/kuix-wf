@@ -1,5 +1,5 @@
-import { Feed } from "@/components/feed/Feed";
+import { Home } from "@/components/feed/Home";
 
 export default function Page() {
-  return <Feed />;
+  return <Home />;
 }

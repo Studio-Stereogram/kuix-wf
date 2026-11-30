@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @source "../";
 
+/* The site's typeface (Allo, sharpened), for the page-text preview. */
+@font-face {
+  font-family: "Allo";
+  src: url("../../app/fonts/AlloVariableSharp.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* shadcn tokens, set to the KUIX paper and ink. */
 :root {
   --radius: 0.625rem;

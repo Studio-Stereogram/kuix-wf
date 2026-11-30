@@ -8,6 +8,7 @@ import { halos, type Halo } from "@/lib/splats/halos";
 import { INTENSITY, withIntensity } from "@/lib/splats/intensity";
 import { palettes } from "@/lib/splats/palettes";
 import { forms, type Form, type PaletteName, type ShapeSpec, type SplatScene } from "@/lib/splats/spec";
+import { PageText } from "./PageText";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -19,9 +20,10 @@ import { Switch } from "./ui/switch";
 import { Textarea } from "./ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 
-// The scene builder. A scene is plain data (lib/splats/spec.ts); this edits it
-// with a live preview and hands it back as JSON for the site to use. It always
-// starts from the default scene (the KUIX header).
+// The scene builder, the backdrop's lab. A scene is plain data
+// (lib/splats/spec.ts); this edits it with a live preview, optionally under
+// the homepage's opening copy, and hands it back as JSON for the site to use.
+// It always starts from the default scene (the KUIX header).
 
 const paletteNames = Object.keys(palettes) as PaletteName[];
 const formNames: Record<Form, string> = {
@@ -110,7 +112,8 @@ export function Builder() {
   const [halo, setHalo] = useState<Halo>("loupe");
   const [draft, setDraft] = useState(true);
   const [frame, setFrame] = useState<FrameName>("desktop");
-  const [safe, setSafe] = useState(true);
+  const [safe, setSafe] = useState(false);
+  const [text, setText] = useState(true);
   const [seed, setSeed] = useState(42);
   const [allForms, setAllForms] = useState(true);
   const [openShape, setOpenShape] = useState("");
@@ -184,11 +187,12 @@ export function Builder() {
         <div className="grid min-h-0 place-items-center overflow-hidden p-4">
           <div
             ref={stage}
-            className="bg-background ring-border relative h-full max-w-full overflow-hidden ring-1"
+            className="bg-background ring-border relative h-full max-w-full overflow-hidden ring-1 [container-type:size]"
             style={ratio ? { aspectRatio: String(ratio) } : { width: "100%" }}
           >
             <SplatBackdrop scene={preview} halo={halo} preserve />
             {safe && <div aria-hidden className="border-foreground/30 pointer-events-none absolute inset-y-0 right-[21%] left-[21%] border-x border-dashed" />}
+            {text && <PageText phone={frame === "phone"} />}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4 border-t px-4 py-2.5">
@@ -200,7 +204,10 @@ export function Builder() {
             ))}
           </ToggleGroup>
           <Label className="text-muted-foreground font-normal">
-            <Switch checked={safe} onCheckedChange={setSafe} /> Text area
+            <Switch checked={text} onCheckedChange={setText} /> Page text
+          </Label>
+          <Label className="text-muted-foreground font-normal">
+            <Switch checked={safe} onCheckedChange={setSafe} /> Text column
           </Label>
           <Label className="text-muted-foreground font-normal">
             <Switch checked={!draft} onCheckedChange={(v) => setDraft(!v)} /> Full quality
