@@ -1,0 +1,17 @@
+{
+  "name": "KUIX header",
+  "seed": 7,
+  "paper": "#F2F1EC",
+  "count": 170000,
+  "wind": [-1, 0.35, 0.2],
+  "drift": 0.07,
+  "accent": 0.012,
+  "style": { "grain": 0.008, "body": 0.3, "bodyShare": 0.1, "loose": 0.04, "dither": 0.6, "blur": 0.5, "haze": 0.08, "organic": 0.6 },
+  "shapes": [
+    { "form": "donut", "palette": "green", "at": [0.9, -0.7, 0], "size": 0.92, "rotate": [62, 0, 24], "scatter": 0.6 },
+    { "form": "cube", "palette": "green", "at": [0.8, 1.0, -1.6], "size": 0.62, "rotate": [32, 38, 14] },
+    { "form": "cube", "palette": "orange", "at": [-0.84, 0.4, 0.4], "size": 0.4, "rotate": [28, -32, 8], "scatter": 0.7 },
+    { "form": "cube", "palette": "orange", "at": [1.02, 0.18, -3.2], "size": 0.3, "rotate": [36, 45, 0] },
+    { "form": "donut", "palette": "orange", "at": [-0.96, -0.86, -2.4], "size": 0.62, "rotate": [58, 0, -30] }
+  ]
+}
