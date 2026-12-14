@@ -1,14 +1,20 @@
 "use client";
 import { SplatBackdrop } from "./SplatBackdrop";
-import { defaultScene } from "@/lib/splats/compose";
+import { SplatTitle } from "./SplatTitle";
+import { kuixCentred } from "@/lib/splats/generate";
 
-// The homepage header's backdrop, objects only: the same scene (the default
-// KUIX header scene), the same Loupe halo and the same paper grain over it,
-// filling the whole window. Used for screen recordings.
+// The /scene page, for screen recordings: the header's shapes gathered in the
+// middle of the frame, with the title set into the scene on the focus plane,
+// so some shapes pass in front of it and some behind. Same Loupe halo and
+// paper grain as the homepage header. Its type (Geist Mono) is its own and
+// does not follow the site's design system.
 export function Scene() {
   return (
-    <main className="scene" aria-label="KUIX splat scene">
-      <SplatBackdrop scene={defaultScene} halo="loupe" />
+    <main className="scene">
+      <h1 className="sr-only">custom gaussian splats</h1>
+      <SplatBackdrop scene={kuixCentred} halo="loupe" depth>
+        <SplatTitle text="custom gaussian splats" live />
+      </SplatBackdrop>
     </main>
   );
 }

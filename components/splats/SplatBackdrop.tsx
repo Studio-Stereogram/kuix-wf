@@ -2,6 +2,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import type React from "react";
 import { MAX_SHAPES, type Splats as SplatData } from "@/lib/splats/build";
 import { halos, type Halo } from "@/lib/splats/halos";
 import { hexRgb } from "@/lib/splats/palettes";
@@ -199,7 +200,7 @@ const SLOW_FRAME_MS = 20;
 type Built = { id: number; splats: SplatData; centres: Float32Array; order: Uint32Array };
 
 
-function Splats({ scene, live, halo }: { scene: SplatScene; live: boolean; halo: Halo }) {
+function Splats({ scene, live, halo, depth }: { scene: SplatScene; live: boolean; halo: Halo; depth: boolean }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const setDpr = useThree((s) => s.setDpr);
@@ -425,7 +426,7 @@ function Splats({ scene, live, halo }: { scene: SplatScene; live: boolean; halo:
         vertexShader={vertex}
         fragmentShader={fragment}
         transparent
-        depthTest={false}
+        depthTest={depth}
         depthWrite={false}
       />
     </points>
@@ -440,9 +441,20 @@ export function SplatBackdrop({
   scene,
   halo = "push",
   preserve = false,
+  depth = false,
+  children,
 }: {
   scene: SplatScene;
   halo?: Halo;
+  /**
+   * Test splats against the depth buffer, so an opaque object drawn first
+   * (children, such as a title at z 0) hides the splats behind it while the
+   * ones in front of it stay on top. Off by default: nothing else writes
+   * depth, and the test costs a little.
+   */
+  depth?: boolean;
+  /** Extra objects drawn in the same 3D scene. */
+  children?: React.ReactNode;
   /** Keep the last frame readable, for snapshots (costs a little speed). */
   preserve?: boolean;
 }) {
@@ -474,7 +486,8 @@ export function SplatBackdrop({
         gl={{ antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: preserve }}
       >
         <color attach="background" args={[scene.paper]} />
-        <Splats scene={scene} live={live} halo={halo} />
+        <Splats scene={scene} live={live} halo={halo} depth={depth} />
+        {children}
       </Canvas>
     </div>
   );

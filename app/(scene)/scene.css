@@ -1,3 +1,11 @@
+/* Geist Mono (SIL Open Font License, see app/fonts/GeistMono-OFL.txt), for
+   the title only. It is set into the WebGL scene, not into the page. */
+@font-face {
+  font-family: "Scene Mono";
+  src: url("../fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
 /* The scene fills the window; nothing scrolls. The paper grain is the same
    one the feed lays over its backdrop. */
 *, *::before, *::after { box-sizing: border-box; }
@@ -13,3 +21,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f3f2ec; }
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .14 0 0 0 0 .15 0 0 0 0 .1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
