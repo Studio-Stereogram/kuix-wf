@@ -11,9 +11,9 @@ import { kuixCentred } from "@/lib/splats/generate";
 export function Scene() {
   return (
     <main className="scene">
-      <h1 className="sr-only">custom gaussian splats</h1>
+      <h1 className="sr-only">Gauss Splat</h1>
       <SplatBackdrop scene={kuixCentred} halo="loupe" depth>
-        <SplatTitle text="custom gaussian splats" />
+        <SplatTitle text={"Gauss\nSplat"} />
       </SplatBackdrop>
     </main>
   );

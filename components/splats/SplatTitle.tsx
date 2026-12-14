@@ -43,7 +43,7 @@ const fragment = /* glsl */ `
 // The feed's ink, as display values like the splats.
 const INK = "#23261A";
 
-type Set = { canvas: HTMLCanvasElement; aspect: number; textWidth: number };
+type Set = { canvas: HTMLCanvasElement; aspect: number; textWidth: number; textHeight: number };
 
 // Sets the title into a canvas, white on black.
 function setType(lines: string[], weight: number, tracking: number): Set {
@@ -76,7 +76,7 @@ function setType(lines: string[], weight: number, tracking: number): Set {
   draw(0, "#ff0000");
   g.globalCompositeOperation = "source-over";
   g.filter = "none";
-  return { canvas: c, aspect: c.width / c.height, textWidth: textWidth / c.width };
+  return { canvas: c, aspect: c.width / c.height, textWidth: textWidth / c.width, textHeight: (lineH * lines.length) / c.height };
 }
 
 export function SplatTitle({ text }: { text: string }) {
@@ -93,9 +93,11 @@ export function SplatTitle({ text }: { text: string }) {
     };
   }, []);
 
-  // Wide screens get two lines (the last word on its own); tall ones a word
-  // per line.
+  // Line breaks written into the text are kept as they are. Otherwise wide
+  // screens get two lines (the last word on its own) and tall ones a word per
+  // line.
   const lines = useMemo(() => {
+    if (text.includes("\n")) return text.split("\n");
     const words = text.split(" ");
     return aspect >= 1.05 ? [words.slice(0, -1).join(" "), words[words.length - 1]] : words;
   }, [aspect, text]);
@@ -123,7 +125,11 @@ export function SplatTitle({ text }: { text: string }) {
   const halfH = CAMERA * Math.tan((FOV * Math.PI) / 360);
   const halfW = halfH * aspect;
   const want = Math.min(halfW * 2 * (aspect >= 1.05 ? 0.7 : 0.88), halfH * 2 * 1.1);
-  const planeW = set ? want / set.textWidth : 1;
+  // A short title would grow too tall: the type itself never takes more than
+  // 62% of the frame's height.
+  const tall = set ? (want / set.textWidth / set.aspect) * set.textHeight : 0;
+  const fit = set && tall > halfH * 2 * 0.62 ? (halfH * 2 * 0.62) / tall : 1;
+  const planeW = set ? (want * fit) / set.textWidth : 1;
   const planeH = set ? planeW / set.aspect : 1;
 
   useFrame(() => {
