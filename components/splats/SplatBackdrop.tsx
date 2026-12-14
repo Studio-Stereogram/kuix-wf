@@ -200,7 +200,7 @@ const SLOW_FRAME_MS = 20;
 type Built = { id: number; splats: SplatData; centres: Float32Array; order: Uint32Array };
 
 
-function Splats({ scene, live, halo, depth }: { scene: SplatScene; live: boolean; halo: Halo; depth: boolean }) {
+function Splats({ scene, live, halo, depth, fixedDpr }: { scene: SplatScene; live: boolean; halo: Halo; depth: boolean; fixedDpr: boolean }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const setDpr = useThree((s) => s.setDpr);
@@ -386,7 +386,7 @@ function Splats({ scene, live, halo, depth }: { scene: SplatScene; live: boolean
       }
       if (tm.since > 2.5) {
         tm.done = true;
-        if ((tm.spent / tm.frames) * 1000 > SLOW_FRAME_MS && dpr > 1) setDpr(1);
+        if (!fixedDpr && (tm.spent / tm.frames) * 1000 > SLOW_FRAME_MS && dpr > 1) setDpr(1);
       }
     }
 
@@ -442,6 +442,7 @@ export function SplatBackdrop({
   halo = "push",
   preserve = false,
   depth = false,
+  dpr,
   children,
 }: {
   scene: SplatScene;
@@ -453,6 +454,11 @@ export function SplatBackdrop({
    * depth, and the test costs a little.
    */
   depth?: boolean;
+  /**
+   * A fixed pixel density, for recordings: it replaces the usual 1 to 1.5
+   * and turns off the safety valve that drops to 1 on slow machines.
+   */
+  dpr?: number;
   /** Extra objects drawn in the same 3D scene. */
   children?: React.ReactNode;
   /** Keep the last frame readable, for snapshots (costs a little speed). */
@@ -481,12 +487,12 @@ export function SplatBackdrop({
     <div ref={ref} style={{ position: "absolute", inset: 0 }}>
       <Canvas
         frameloop={live ? "always" : "demand"}
-        dpr={[1, 1.5]}
+        dpr={dpr ?? [1, 1.5]}
         camera={{ fov: FOV, position: [0, 0, CAMERA], near: 0.1, far: 60 }}
         gl={{ antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: preserve }}
       >
         <color attach="background" args={[scene.paper]} />
-        <Splats scene={scene} live={live} halo={halo} depth={depth} />
+        <Splats scene={scene} live={live} halo={halo} depth={depth} fixedDpr={dpr !== undefined} />
         {children}
       </Canvas>
     </div>
