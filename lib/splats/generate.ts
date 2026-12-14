@@ -51,7 +51,7 @@ const centred: ShapeSpec[] = [
 const inHeader = [0, 2, 1, 3, 4];
 // How far the /scene layout moves from the centred one back towards the
 // header's: 0 is fully centred, 1 the header itself.
-const TOWARD_HEADER = 0.7;
+const TOWARD_HEADER = 0.5;
 const mix = (a: number, b: number) => a + (b - a) * TOWARD_HEADER;
 const mix3 = (a: [number, number, number], b: [number, number, number]): [number, number, number] => [mix(a[0], b[0]), mix(a[1], b[1]), mix(a[2], b[2])];
 
