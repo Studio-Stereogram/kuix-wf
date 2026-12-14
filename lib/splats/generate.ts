@@ -39,12 +39,13 @@ export const kuixHeader: SplatScene = {
 // The same five shapes and palettes as the header, gathered around the
 // middle of the frame, where the /scene page sets a title on the focus plane
 // (z 0). The green donut and green cube are behind it, the orange cube and
-// the small orange cube in front of it, the orange donut far back.
+// a small violet octahedron (the tertiary colour, in place of the header's
+// small orange cube) in front of it, the orange donut far back.
 const centred: ShapeSpec[] = [
   { form: "donut", palette: "green", at: [0.12, 0.04, -1.3], size: 0.66, rotate: [64, 0, 24], scatter: 0.5 },
   { form: "cube", palette: "orange", at: [-0.34, -0.3, 1.2], size: 0.24, rotate: [28, -32, 8], scatter: 0.6 },
   { form: "cube", palette: "green", at: [-0.36, 0.52, -2.2], size: 0.3, rotate: [32, 38, 14] },
-  { form: "cube", palette: "orange", at: [0.44, 0.4, 1.9], size: 0.12, rotate: [36, 45, 0], scatter: 0.4 },
+  { form: "octahedron", palette: "violet", at: [0.44, 0.4, 1.9], size: 0.34, rotate: [8, 30, 6], scatter: 0.4 },
   { form: "donut", palette: "orange", at: [0.46, -0.52, -3], size: 0.32, rotate: [58, 0, -30] },
 ];
 // Which header shape each centred shape is.
@@ -61,7 +62,9 @@ export const kuixCentred: SplatScene = {
   wind: mix3([0.15, 1, 0.2], kuixHeader.wind),
   shapes: centred.map((c, i) => {
     const h = kuixHeader.shapes[inHeader[i]];
-    return { ...c, at: mix3(c.at, h.at), size: mix(c.size, h.size), rotate: mix3(c.rotate, h.rotate) };
+    // A shape that is not the header's own form keeps its own turn.
+    const rotate = c.form === h.form ? mix3(c.rotate, h.rotate) : c.rotate;
+    return { ...c, at: mix3(c.at, h.at), size: mix(c.size, h.size), rotate };
   }),
 };
 

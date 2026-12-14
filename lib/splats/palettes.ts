@@ -8,6 +8,9 @@ export const palettes: Record<PaletteName, string[]> = {
   green: ["#E4FFDA", "#BFD770", "#A9D37D", "#9DBD5A", "#028C7E"],
   blue: ["#18BBAB", "#07A796", "#1F9B97", "#0B6463", "#1F3649"],
   ruby: ["#FF9058", "#FB592B", "#D6543C", "#A44344", "#673160"],
+  // A tertiary accent, not from kuix.hu: lilac to deep purple, to offset the
+  // warm and green shapes.
+  violet: ["#F0E9FF", "#D0BEF8", "#A899E6", "#7A58C1", "#4F2398"],
 };
 
 const hex = (h: string): [number, number, number] => {
@@ -20,6 +23,7 @@ const rgb: Record<PaletteName, [number, number, number][]> = {
   green: palettes.green.map(hex),
   blue: palettes.blue.map(hex),
   ruby: palettes.ruby.map(hex),
+  violet: palettes.violet.map(hex),
 };
 
 /** Samples a ramp at t in 0..1 into out (display values, not linear). */

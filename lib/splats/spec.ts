@@ -4,7 +4,7 @@
 
 export const forms = ["cube", "donut", "torus", "pyramid", "cylinder", "capsule", "octahedron"] as const;
 export type Form = (typeof forms)[number];
-export type PaletteName = "orange" | "green" | "blue" | "ruby";
+export type PaletteName = "orange" | "green" | "blue" | "ruby" | "violet";
 
 export type ShapeSpec = {
   form: Form;

@@ -35,7 +35,7 @@ const formNames: Record<Form, string> = {
   capsule: "Capsule",
   octahedron: "Octahedron",
 };
-const paletteNamesShown: Record<PaletteName, string> = { orange: "Orange", green: "Green", blue: "Blue", ruby: "Ruby" };
+const paletteNamesShown: Record<PaletteName, string> = { orange: "Orange", green: "Green", blue: "Blue", ruby: "Ruby", violet: "Violet" };
 const frames = {
   fill: { name: "Fill", aspect: null as number | null },
   desktop: { name: "Desktop", aspect: 16 / 10 },
